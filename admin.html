@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DIPMAS v2 PRO - Admin Control Center</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <header class="hero small">
+    <h1>Admin Dashboard</h1>
+    <p>Real-Time Monitoring • Analytics • Gate Control</p>
+  </header>
+
+  <main class="dashboard">
+    <!-- 🟩 SLOT GRID -->
+    <section>
+      <h2>Live Parking Slot Status</h2>
+      <div id="slotOverview" class="grid"></div>
+    </section>
+
+    <!-- 📊 CHARTS SECTION -->
+    <div class="chart-row">
+      <section class="stats">
+        <h2>Parking Status Overview</h2>
+        <canvas id="slotChart"></canvas>
+      </section>
+
+      <section class="stats">
+        <h2>Daily Trends (Usage & Revenue)</h2>
+        <canvas id="trendChart"></canvas>
+      </section>
+
+      <section class="stats">
+        <h2>Net Profit Summary</h2>
+        <canvas id="profitChart"></canvas>
+      </section>
+    </div>
+
+    <!-- 🧾 BOOKINGS TABLE -->
+    <section class="table-section">
+      <h2>All Bookings</h2>
+      <table id="adminTable">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Slot ID</th>
+            <th>Plate No</th>
+            <th>Status</th>
+            <th>Duration (hr)</th>
+            <th>Fee (RM)</th>
+            <th>Entry</th>
+            <th>Exit</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <!-- 🚪 GATE CONTROL -->
+    <section class="gate-controls">
+      <h2>Gate Control</h2>
+      <button onclick="sendGate('OPEN')" class="btn">🔓 Open Gate</button>
+      <button onclick="sendGate('CLOSE')" class="btn">🔒 Close Gate</button>
+      <p id="gateMsg"></p>
+    </section>
+  </main>
+
+  <footer>
+    <a href="logout.php" class="back-link">Logout</a>
+  </footer>
+
+  <script>
+  const SLOTS = ["A001","A002","A003","A004","B001","B002","B003","B004"];
+  let slotChart, trendChart, profitChart;
+
+  async function loadAdminData() {
+    const res = await fetch("get_data.php");
+    const data = await res.json();
+
+    // 🟩 Render slot grid
+    const grid = document.getElementById("slotOverview");
+    grid.innerHTML = "";
+    SLOTS.forEach(id=>{
+      const slot = data.find(s=>s.slot_id===id);
+      const status = slot ? slot.status.toLowerCase() : "free";
+      const fee = slot ? slot.fee || 0 : 0;
+      const div=document.createElement("div");
+      div.className=`slot ${status}`;
+      div.innerHTML=`<h3>${id}</h3><p>${status.toUpperCase()}</p><small>RM ${fee}</small>`;
+      grid.appendChild(div);
+    });
+
+    // 📊 Count statuses
+    let booked=0, parked=0, completed=0;
+    data.forEach(r=>{
+      if(r.status==="Booked") booked++;
+      if(r.status==="Parked") parked++;
+      if(r.status==="Completed") completed++;
+    });
+
+    // 🧾 Table
+    const tbody=document.querySelector("#adminTable tbody");
+    tbody.innerHTML="";
+    data.forEach(r=>{
+      const tr=document.createElement("tr");
+      tr.innerHTML=`
+        <td>${r.id}</td>
+        <td>${r.slot_id}</td>
+        <td>${r.plate_number||"-"}</td>
+        <td>${r.status}</td>
+        <td>${r.duration||0}</td>
+        <td>${r.fee||0}</td>
+        <td>${r.entry_time||"-"}</td>
+        <td>${r.exit_time||"-"}</td>`;
+      tbody.appendChild(tr);
+    });
+
+    // 🟠 Chart 1 (Status)
+    const ctx1=document.getElementById("slotChart");
+    const stats=[booked,parked,completed];
+    if(!slotChart){
+      slotChart=new Chart(ctx1,{
+        type:"pie",
+        data:{
+          labels:["Booked","Parked","Completed"],
+          datasets:[{data:stats,backgroundColor:["#eac3fc","#fcb6c3","#d1d9ff"]}]
+        },
+        options:{responsive:true,plugins:{legend:{position:"bottom"}}}
+      });
+    } else {
+      slotChart.data.datasets[0].data=stats;
+      slotChart.update();
+    }
+
+    // 📈 Chart 2 (Revenue Trends)
+    const dayMap={};
+    data.forEach(r=>{
+      const d=r.entry_time?r.entry_time.split(" ")[0]:"Unknown";
+      if(!dayMap[d]) dayMap[d]={count:0,total:0};
+      dayMap[d].count++;
+      dayMap[d].total+=parseFloat(r.fee||0);
+    });
+    const labels=Object.keys(dayMap);
+    const counts=labels.map(l=>dayMap[l].count);
+    const totals=labels.map(l=>dayMap[l].total);
+    const ctx2=document.getElementById("trendChart");
+    if(!trendChart){
+      trendChart=new Chart(ctx2,{
+        type:"bar",
+        data:{
+          labels:labels,
+          datasets:[
+            {label:"Bookings",data:counts,backgroundColor:"#eac3fc"},
+            {label:"Revenue (RM)",data:totals,backgroundColor:"#fcb6c3"}
+          ]
+        },
+        options:{
+          responsive:true,
+          scales:{y:{beginAtZero:true}},
+          plugins:{legend:{position:"bottom"}}
+        }
+      });
+    } else {
+      trendChart.data.labels=labels;
+      trendChart.data.datasets[0].data=counts;
+      trendChart.data.datasets[1].data=totals;
+      trendChart.update();
+    }
+
+    // 💰 Chart 3 (Net Profit Summary)
+    const costs = totals.map(t => t * 0.3); // assume 30% operating cost
+    const profits = totals.map((t, i) => t - costs[i]);
+    const ctx3 = document.getElementById("profitChart");
+    if(!profitChart){
+      profitChart = new Chart(ctx3, {
+        type: "line",
+        data: {
+          labels: labels,
+          datasets: [
+            { label: "Revenue (RM)", data: totals, borderColor: "#fcb6c3", fill: false, tension: 0.4 },
+            { label: "Cost (RM)", data: costs, borderColor: "#a5b4fc", borderDash: [5,5], fill: false, tension: 0.4 },
+            { label: "Net Profit (RM)", data: profits, borderColor: "#b57cf2", fill: true, backgroundColor: "rgba(181,124,242,0.2)", tension: 0.4 }
+          ]
+        },
+        options: {
+          responsive: true,
+          plugins: { legend: { position: "bottom" } },
+          scales: { y: { beginAtZero: true } }
+        }
+      });
+    } else {
+      profitChart.data.labels = labels;
+      profitChart.data.datasets[0].data = totals;
+      profitChart.data.datasets[1].data = costs;
+      profitChart.data.datasets[2].data = profits;
+      profitChart.update();
+    }
+  }
+
+  // 🚪 Gate control
+  function sendGate(cmd){
+    fetch("gate_control.php",{
+      method:"POST",
+      headers:{"Content-Type":"application/x-www-form-urlencoded"},
+      body:"action="+cmd
+    }).then(r=>r.text()).then(txt=>{
+      document.getElementById("gateMsg").textContent=txt;
+    }).catch(()=>{
+      document.getElementById("gateMsg").textContent="❌ Failed to send command.";
+    });
+  }
+
+  loadAdminData();
+  setInterval(loadAdminData,5000);
+  </script>
+</body>
+</html>

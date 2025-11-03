@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+  <title>DIPMAS v2 Pro Dashboard</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <header class="hero small">
+    <h1>DIPMAS v2 Pro Dashboard</h1>
+  </header>
+
+  <main class="dashboard">
+    <!-- Slot Overview Grid -->
+    <section id="slotOverview" class="grid"></section>
+
+    <!-- Booking Section (for users) -->
+    <section id="bookingSection" class="booking-form hidden">
+      <h2>Book Your Slot</h2>
+      <form id="bookingForm">
+        <select name="slot_id" required>
+          <option value="">Select Slot</option>
+          <option>A001</option><option>A002</option>
+          <option>A003</option><option>A004</option>
+          <option>B001</option><option>B002</option>
+          <option>B003</option><option>B004</option>
+        </select>
+        <input type="text" name="plate_number" placeholder="Plate Number" required>
+        <input type="text" name="contact" placeholder="Email / Phone" required>
+        <input type="hidden" name="contact_type" value="email">
+        <button type="submit">Book Now</button>
+        <p id="bookMsg"></p>
+      </form>
+    </section>
+
+    <!-- Admin Controls -->
+    <section id="adminPanel" class="hidden">
+      <h2>All Bookings</h2>
+      <div class="table-section">
+        <table id="adminTable">
+          <thead>
+            <tr>
+              <th>Slot ID</th>
+              <th>Plate No</th>
+              <th>Status</th>
+              <th>Duration (h)</th>
+              <th>Fee (RM)</th>
+              <th>Entry</th>
+              <th>Exit</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <canvas id="chartUsage"></canvas>
+    </section>
+  </main>
+
+  <footer>
+    <a href="logout.php" id="logoutBtn" class="back-link hidden">Logout</a>
+  </footer>
+
+  <script src="script.js"></script>
+  <script src="notify.js"></script>
+</body>
+</html>
